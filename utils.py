@@ -1,6 +1,7 @@
 import pandas as pd
 import numpy as np
 import tensorflow as tf
+import tf_keras
 import tensorflow_probability as tfp
 import os
 from student_utils import create_tf_numeric_feature
@@ -38,12 +39,13 @@ def df_to_dataset(df, predictor,  batch_size=32):
     df = df.copy()
     labels = df.pop(predictor)
     ds = tf.data.Dataset.from_tensor_slices((dict(df), labels))
-    ds = ds.shuffle(buffer_size=len(df))
+    ds = ds.shuffle(buffer_size=len(df), seed=0)
     ds = ds.batch(batch_size)
     return ds
 
 # build vocab for categorical features
 def write_vocabulary_file(vocab_list, field_name, default_value, vocab_dir='./diabetes_vocab/'):
+    os.makedirs(vocab_dir, exist_ok=True)
     output_file_path = os.path.join(vocab_dir, str(field_name) + "_vocab.txt")
     # put default value in first row as TF requires
     vocab_list = np.insert(vocab_list, 0, default_value, axis=0) 
@@ -67,7 +69,7 @@ Adapted from Tensorflow Probability Regression tutorial  https://github.com/tens
 def posterior_mean_field(kernel_size, bias_size=0, dtype=None):
     n = kernel_size + bias_size
     c = np.log(np.expm1(1.))
-    return tf.keras.Sequential([
+    return tf_keras.Sequential([
         tfp.layers.VariableLayer(2*n, dtype=dtype),
         tfp.layers.DistributionLambda(lambda t: tfp.distributions.Independent(
             tfp.distributions.Normal(loc=t[..., :n],
@@ -78,7 +80,7 @@ def posterior_mean_field(kernel_size, bias_size=0, dtype=None):
 
 def prior_trainable(kernel_size, bias_size=0, dtype=None):
     n = kernel_size + bias_size
-    return tf.keras.Sequential([
+    return tf_keras.Sequential([
         tfp.layers.VariableLayer(n, dtype=dtype),
         tfp.layers.DistributionLambda(lambda t: tfp.distributions.Independent(
             tfp.distributions.Normal(loc=t, scale=1),
@@ -86,7 +88,7 @@ def prior_trainable(kernel_size, bias_size=0, dtype=None):
     ])
 
 def demo(feature_column, example_batch):
-    feature_layer = tf.keras.layers.DenseFeatures(feature_column)
+    feature_layer = tf_keras.layers.DenseFeatures(feature_column)
     print(feature_layer(example_batch))
     return feature_layer(example_batch)
 

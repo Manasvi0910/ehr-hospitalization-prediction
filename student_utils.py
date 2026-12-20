@@ -1,6 +1,7 @@
 import pandas as pd
 import numpy as np
 import os
+import functools
 import tensorflow as tf
 
 ####### STUDENTS FILL THIS OUT ######
@@ -39,6 +40,20 @@ def patient_dataset_splitter(df, patient_key='patient_nbr'):
      - validation: pandas dataframe,
      - test: pandas dataframe,
     '''
+    unique_patients = df[patient_key].unique()
+    rng = np.random.default_rng(0)
+    rng.shuffle(unique_patients)
+
+    n = len(unique_patients)
+    train_cutoff = int(n * 0.6)
+    val_cutoff = int(n * 0.8)
+    train_patients = unique_patients[:train_cutoff]
+    val_patients = unique_patients[train_cutoff:val_cutoff]
+    test_patients = unique_patients[val_cutoff:]
+
+    train = df[df[patient_key].isin(train_patients)]
+    validation = df[df[patient_key].isin(val_patients)]
+    test = df[df[patient_key].isin(test_patients)]
     return train, validation, test
 
 #Question 7
@@ -54,13 +69,14 @@ def create_tf_categorical_feature_cols(categorical_col_list,
     output_tf_list = []
     for c in categorical_col_list:
         vocab_file_path = os.path.join(vocab_dir,  c + "_vocab.txt")
-        '''
-        Which TF function allows you to read from a text file and create a categorical feature
-        You can use a pattern like this below...
-        tf_categorical_feature_column = tf.feature_column.......
-
-        '''
-        output_tf_list.append(tf_categorical_feature_column)
+        tf_categorical_feature_column = tf.feature_column.categorical_column_with_vocabulary_file(
+            key=c, vocabulary_file=vocab_file_path, num_oov_buckets=1)
+        # embedding_column compresses even the highest-cardinality fields (e.g. the
+        # 717-code primary_diagnosis_code) into a small dense vector instead of a
+        # one-hot vector as wide as the vocabulary.
+        tf_embedding_feature_column = tf.feature_column.embedding_column(
+            tf_categorical_feature_column, dimension=8)
+        output_tf_list.append(tf_embedding_feature_column)
     return output_tf_list
 
 #Question 8
@@ -82,6 +98,13 @@ def create_tf_numeric_feature(col, MEAN, STD, default_value=0):
     return:
         tf_numeric_feature: tf feature column representation of the input field
     '''
+    # normalizer_fn runs on the RAW input tensor before any dtype cast -- these source
+    # columns are int64, so normalizer_fn must cast explicitly or the (col - MEAN)/STD
+    # subtraction silently produces nan/inf instead of erroring.
+    def normalizer(x):
+        return normalize_numeric_with_zscore(tf.cast(x, tf.float32), MEAN, STD)
+    tf_numeric_feature = tf.feature_column.numeric_column(
+        key=col, default_value=default_value, normalizer_fn=normalizer, dtype=tf.int64)
     return tf_numeric_feature
 
 #Question 9
@@ -89,8 +112,8 @@ def get_mean_std_from_preds(diabetes_yhat):
     '''
     diabetes_yhat: TF Probability prediction object
     '''
-    m = '?'
-    s = '?'
+    m = diabetes_yhat.mean()
+    s = diabetes_yhat.stddev()
     return m, s
 
 # Question 10
@@ -101,4 +124,6 @@ def get_student_binary_prediction(df, col):
     return:
         student_binary_prediction: pandas dataframe converting input to flattened numpy array and binary labels
     '''
+    # time_in_hospital >= 5 days matches the drug protocol's 5-7 day inpatient requirement
+    student_binary_prediction = (df[col].values >= 5).astype(int)
     return student_binary_prediction
