@@ -6,11 +6,11 @@ import os
 from student_utils import create_tf_numeric_feature
 
 def aggregate_dataset(df, grouping_field_list,  array_field):
-    df = df.groupby(grouping_field_list)['encounter_id', 
-            array_field].apply(lambda x: x[array_field].values.tolist()).reset_index().rename(columns={
-    0: array_field + "_array"}) 
-    
-    dummy_df = pd.get_dummies(df[array_field + '_array'].apply(pd.Series).stack()).sum(level=0)
+    df = df.groupby(grouping_field_list, dropna=False)[array_field].apply(
+            lambda x: x.values.tolist()).reset_index().rename(columns={
+    array_field: array_field + "_array"})
+
+    dummy_df = pd.get_dummies(df[array_field + '_array'].apply(pd.Series).stack()).groupby(level=0).sum()
     dummy_col_list = [x.replace(" ", "_") for x in list(dummy_df.columns)] 
     mapping_name_dict = dict(zip([x for x in list(dummy_df.columns)], dummy_col_list ) ) 
     concat_df = pd.concat([df, dummy_df], axis=1)

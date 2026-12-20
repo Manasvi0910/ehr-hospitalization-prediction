@@ -12,7 +12,9 @@ def reduce_dimension_ndc(df, ndc_df):
     return:
         df: pandas dataframe, output dataframe with joined generic drug name
     '''
-    return df
+    ndc_map = ndc_df[['NDC_Code', 'Non-proprietary Name']].drop_duplicates(subset=['NDC_Code'])
+    ndc_map = ndc_map.rename(columns={'NDC_Code': 'ndc_code', 'Non-proprietary Name': 'generic_drug_name'})
+    return df.merge(ndc_map, on='ndc_code', how='left')
 
 #Question 4
 def select_first_encounter(df):
@@ -21,6 +23,8 @@ def select_first_encounter(df):
     return:
         - first_encounter_df: pandas dataframe, dataframe with only the first encounter for a given patient
     '''
+    first_encounter_ids = df.groupby('patient_nbr')['encounter_id'].transform('min')
+    first_encounter_df = df[df['encounter_id'] == first_encounter_ids]
     return first_encounter_df
 
 
