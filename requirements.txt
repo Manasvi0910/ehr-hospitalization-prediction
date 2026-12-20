@@ -1,0 +1,12 @@
+setuptools
+tensorflow
+tensorflow_probability
+tf-keras
+pandas
+numpy
+scikit-learn
+matplotlib
+seaborn
+aequitas
+ipykernel
+jupyterlab
